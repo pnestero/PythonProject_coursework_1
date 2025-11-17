@@ -15,9 +15,9 @@ def views_home(date: str):
     greetings = greeting(date)  # Приветствие
     data = read_xls(file_path)  # Чтение Excel файла
     cards = data_cards(data)  # Получение номера карты, суммы операций, кэшбека
-    top_transaction = top_transactions(data)
-    exchange = exchange_rate()
-    stocks = stock_price()
+    top_transaction = top_transactions(data) # Вывод топ 5 транзакций
+    exchange = exchange_rate() # Получает курсы валют из Twelvedata API для списка валют из user_settings.json.
+    stocks = stock_price() # Получение курса акций
     output_json = {
         "greeting": greetings,
         "cards": cards,

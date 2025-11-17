@@ -8,12 +8,17 @@ import pandas as pd
 import requests
 from dotenv import load_dotenv
 
+from logger_settings import get_logger
+
+logger = get_logger()
 
 def greeting(date):
     """
     Функция приветствия в зависимости от времени суток
     :return:
     """
+
+    logger.info("Определяем время суток")
     date_object = datetime.strptime(date, "%Y-%m-%d %H:%M:%S")
     hour = date_object.hour
     if 0 <= hour <= 6:
@@ -31,30 +36,32 @@ def read_xls(file_name) -> Union[None, pd.DataFrame]:
     """
     Чтение файла Excel и получение номера карты и
     :param file_name: расположение файла
-    :return:
+    :return: файл DataFrame
     """
     # Проверка на формат файла
     if file_name is None:
+        logger.warning("Файл не найден")
         return None
     if not (file_name.endswith(".xlsx") or file_name.endswith(".xls")):  # проверка формата файла (окончание .xlsx)
-        print("Неверный формат файла")
+        logger.warning("Неверный формат файла")
         return None
     try:
         excel_datas = pd.read_excel(file_name)
         return excel_datas
     except Exception as e:
-        print(f"Ошибка файла {e}")
+        logger.warning(f"Ошибка файла {e}")
         return None
 
 
 def data_cards(excel_data: pd.DataFrame) -> list[dict[str, Any]]:
     """
-    Получение номера карты, суммы операций, кэшбека
+    Получение номера карты, суммы операций, кэшбэка
     :return:
     """
     result_cart_transactions = []
 
     if excel_data is None or excel_data.empty:
+        logger.warning("Файл не существует")
         return result_cart_transactions
 
     selected_columns = excel_data[["Номер карты", "Сумма операции"]]
@@ -79,9 +86,11 @@ def top_transactions(excel_data: pd.DataFrame) -> list[dict[str, Any]]:
     result_top_transactions = []
 
     if excel_data is None or excel_data.empty:
+        logger.warning("Файл не существует")
         return result_top_transactions
 
     # Выбираем столбцы
+    logger.info("Читаем файл")
     selected_columns = excel_data[["Дата платежа", "Сумма операции с округлением", "Категория", "Описание", "Статус"]]
 
     # Ищем, где статус = ОК
@@ -112,6 +121,7 @@ def exchange_rate():
     API_KEY = os.getenv("API_KEY")
 
     if not API_KEY:
+        logger.warning("Нет API_KEY")
         raise ValueError("Нет API_KEY")
 
     user_settings = Path(r"D:\PythonProject\PythonProject_coursework\data\user_settings.json")
@@ -138,7 +148,7 @@ def exchange_rate():
             data = response.json()
 
             if data.get("status") == "ok" and data.get("values"):
-                currency_code = curr.replace("/RUB", "") #убираем "/RUB"
+                currency_code = curr.replace("/RUB", "")  # убираем "/RUB"
                 latest_rate = float(data["values"][0]["close"])
                 formatted_rate = round(latest_rate, 2)
                 result.append({
@@ -147,25 +157,18 @@ def exchange_rate():
                 })
             else:
                 return []
-                # # При ошибке API тоже возвращаем в нужном формате
-                # currency_code = curr.replace("/RUB", "")
-                # result.append({
-                #     "currency": currency_code,
-                #     "rate": None,
-                #     "error": data.get('message', 'Unknown API error')
-                # })
 
         except Exception as e:
             print(f"Ошибка при запросе для валюты {curr}: {e}")
-            #При исключении тоже возвращаем в нужном формате
+            # При исключении тоже возвращаем в нужном формате
             currency_code = curr.replace("/RUB", "")
             result.append({
                 "currency": currency_code,
                 "rate": None,
                 "error": str(e)
             })
-
     return result
+
 
 def stock_price():
     """
@@ -177,6 +180,7 @@ def stock_price():
     load_dotenv()
     api_key = os.getenv("API_KEY")
     if not api_key:
+        logger.warning("Нет API_KEY")
         return {"stock_prices": []}
 
     user_settings = Path(r"D:\PythonProject\PythonProject_coursework\data\user_settings.json")
@@ -210,16 +214,13 @@ def stock_price():
                 print(f"Ошибка API для {stock}: {data.get('message', 'Unknown error')}")
         except Exception as e:
             print(f"Ошибка для акции {stock}: {e}")
-
-    # print(f'stock_prices {result}')
-
     return result
 
 
 if __name__ == "__main__":
-    # hi = greeting("2022-02-12 12:12:12")
-    # test = read_xls(r"D:\PythonProject\PythonProject_coursework\data\operations.xlsx")
-    # test_card = data_cards(test)
-    # test_top_transactions = top_transactions(test)
-    # konvet = exchange_rate()
+    hi = greeting("2022-02-12 12:12:12")
+    test = read_xls(r"D:\PythonProject\PythonProject_coursework\data\operations.xlsx")
+    test_card = data_cards(test)
+    test_top_transactions = top_transactions(test)
+    konvet = exchange_rate()
     stock = stock_price()
