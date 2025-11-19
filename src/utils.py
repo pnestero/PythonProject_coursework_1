@@ -1,18 +1,24 @@
 import json
 import os
+import time
 from datetime import datetime
 from pathlib import Path
-from typing import Union, Any
+from typing import Any, Union
 
 import pandas as pd
 import requests
 from dotenv import load_dotenv
 
 from logger_settings import get_logger
+from settings import ROOT_DIR
 
 logger = get_logger()
 
-def greeting(date):
+load_dotenv()
+API_KEY = os.getenv("API_KEY")
+
+
+def greeting(date: str) -> str:
     """
     Функция приветствия в зависимости от времени суток
     :return:
@@ -27,9 +33,8 @@ def greeting(date):
         return "Доброе утро"
     elif 13 <= hour <= 18:
         return "Добрый день"
-    elif 19 <= hour <= 24:
+    else:
         return "Добрый вечер"
-    return None
 
 
 def read_xls(file_name) -> Union[None, pd.DataFrame]:
@@ -60,7 +65,7 @@ def data_cards(excel_data: pd.DataFrame) -> list[dict[str, Any]]:
     """
     result_cart_transactions = []
 
-    if excel_data is None or excel_data.empty:
+    if not isinstance(excel_data, pd.DataFrame):
         logger.warning("Файл не существует")
         return result_cart_transactions
 
@@ -117,14 +122,7 @@ def exchange_rate():
     :return:
     """
 
-    load_dotenv()
-    API_KEY = os.getenv("API_KEY")
-
-    if not API_KEY:
-        logger.warning("Нет API_KEY")
-        raise ValueError("Нет API_KEY")
-
-    user_settings = Path(r"D:\PythonProject\PythonProject_coursework\data\user_settings.json")
+    user_settings = Path(ROOT_DIR) / "user_settings.json"
     result = []
 
     try:
@@ -144,29 +142,27 @@ def exchange_rate():
             response = requests.get(
                 f"https://api.twelvedata.com/time_series?"
                 f"apikey={API_KEY}&interval=1min&"
-                f"symbol={curr}/RUB&format=JSON", timeout=10)
+                f"symbol={curr}/RUB&format=JSON",
+                timeout=10,
+            )
             data = response.json()
 
             if data.get("status") == "ok" and data.get("values"):
                 currency_code = curr.replace("/RUB", "")  # убираем "/RUB"
                 latest_rate = float(data["values"][0]["close"])
                 formatted_rate = round(latest_rate, 2)
-                result.append({
-                    "currency": currency_code,
-                    "rate": formatted_rate
-                })
+                result.append({"currency": currency_code, "rate": formatted_rate})
             else:
+                error_msg = data.get('message', 'Unknown error')
+                logger.error(f"Ошибка API для валюты {curr}: {error_msg}")
                 return []
+            time.sleep(8)
 
         except Exception as e:
             print(f"Ошибка при запросе для валюты {curr}: {e}")
             # При исключении тоже возвращаем в нужном формате
             currency_code = curr.replace("/RUB", "")
-            result.append({
-                "currency": currency_code,
-                "rate": None,
-                "error": str(e)
-            })
+            result.append({"currency": currency_code, "rate": None, "error": str(e)})
     return result
 
 
@@ -177,13 +173,7 @@ def stock_price():
     """
     result = []
 
-    load_dotenv()
-    api_key = os.getenv("API_KEY")
-    if not api_key:
-        logger.warning("Нет API_KEY")
-        return {"stock_prices": []}
-
-    user_settings = Path(r"D:\PythonProject\PythonProject_coursework\data\user_settings.json")
+    user_settings = Path(ROOT_DIR) / "user_settings.json"
 
     try:
         with open(user_settings, "r", encoding="utf-8") as f:
@@ -196,31 +186,21 @@ def stock_price():
     for stock in stocks:
         try:
             response = requests.get(
-                f"https://api.twelvedata.com/time_series?"
-                f"apikey={api_key}&"
-                f"symbol={stock}&interval=1min",
-                timeout=10
+                f"https://api.twelvedata.com/time_series?" f"apikey={API_KEY}&" f"symbol={stock}&interval=1min",
+                timeout=10,
             )
             data = response.json()
             if data.get("status") == "ok" and data.get("values"):
                 price_str = data["values"][0]["close"]
                 price = round(float(price_str), 2)
 
-                result.append({
-                    "stock": stock,
-                    "price": price
-                })
+                result.append({"stock": stock, "price": price})
             else:
-                print(f"Ошибка API для {stock}: {data.get('message', 'Unknown error')}")
+                error_msg = data.get('message', 'Unknown error')
+                logger.error(f"Ошибка API для акции {stock}: {error_msg}")
+                result.append({"stock": stock, "price": None, "error": error_msg})
+            time.sleep(8)
+
         except Exception as e:
             print(f"Ошибка для акции {stock}: {e}")
     return result
-
-
-if __name__ == "__main__":
-    hi = greeting("2022-02-12 12:12:12")
-    test = read_xls(r"D:\PythonProject\PythonProject_coursework\data\operations.xlsx")
-    test_card = data_cards(test)
-    test_top_transactions = top_transactions(test)
-    konvet = exchange_rate()
-    stock = stock_price()
